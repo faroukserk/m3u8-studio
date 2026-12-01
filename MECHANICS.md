@@ -53,11 +53,20 @@ Observed facts (evidence in the investigation record):
   signed links from many CDNs expire quickly.
 - Extension: `extension/` is an MV3 add-on. It observes `webRequest` traffic, scans the DOM and `PerformanceResourceTiming` in every frame, stores detections per tab in `chrome.storage.session`, and pushes them to the bridge. Files are embedded with `include_str!`/`include_bytes!` and unpacked to `<app folder>/extension/` by `src/extension.rs`.
 - Settings: `<app folder>\data\settings.txt` (format, destination, restart
-  seconds, auto-start, activity panel visibility). The folder is the executable's
-  directory when writable (portable / per-user install), otherwise
-  `%APPDATA%\m3u8-studio`; old settings are migrated on first launch.
-- Packaging: `installer/m3u8-studio.iss` builds a per-user Inno Setup installer
-  (no admin, no VC++ redistributable: the Windows target links the CRT
-  statically). The installer and the portable zip share the same single-folder
-  layout: executable, `extension\`, `data\`, `downloads\`.
+  seconds, auto-start, activity panel visibility). The app folder is the
+  executable's directory when writable (portable / per-user install); a
+  machine-wide `C:\Program Files\m3u8 studio` install is read-only, so data
+  lives in `%APPDATA%\m3u8-studio`. Old `%APPDATA%\m3u8-studio\settings.txt`
+  is migrated on first launch.
+- Packaging: `installer/m3u8-studio.iss` builds a machine-wide Inno Setup
+  installer into `C:\Program Files\m3u8 studio` (`{autopf}`, app name
+  `m3u8 studio`, admin rights; no VC++ redistributable: the Windows target
+  links the CRT statically). It ships a version-stamped read-only `extension\`
+  folder; user data falls back to `%APPDATA%\m3u8-studio`. The portable zip
+  shares a single self-contained folder: executable, `extension\`, `data\`,
+  `downloads\`.
+- Memory / performance: `src/hls.rs` decrypts segments in place and returns
+  the buffer without a second copy; `src/main.rs` doesn't rebuild the 240-line
+  activity-log string on every 250 ms tick (only on change) and no longer
+  re-sets `set_log_text` / `set_activity_open` redundantly.
 - Dropped from the old egui build: `--screenshot`, `--package-source`, `--verify-zip`, `src/package.rs`, `src/verifyzip.rs` and the `image` dependency.

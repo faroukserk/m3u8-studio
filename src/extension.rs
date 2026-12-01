@@ -3,10 +3,11 @@
 //! loaded directly from chrome://extensions without hunting for source files.
 //!
 //! `<home>` is the folder holding the executable whenever that folder is
-//! writable (portable folder and the per-user Inno Setup install), so settings,
-//! downloads and the extension all stay inside one self-contained directory.
-//! Only when the executable lives somewhere read-only (Program Files) does the
-//! app fall back to the per-user config folder.
+//! writable (portable folder and per-user installs), so settings, downloads and
+//! the extension can stay inside one self-contained directory. A ready-made
+//! `extension/` shipped next to the executable is used read-only; when the
+//! executable lives in a read-only location (e.g. `C:\Program Files`), user
+//! data falls back to the per-user config folder (`%APPDATA%\m3u8-studio`).
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -51,7 +52,9 @@ fn is_writable(dir: &Path) -> bool {
 }
 
 /// The self-contained application folder: the executable's folder when it is
-/// writable, otherwise `<APPDATA>/m3u8-studio` (or the platform equivalent).
+/// writable (portable folder / per-user install), otherwise `<APPDATA>/m3u8-studio`
+/// (or the platform equivalent). Machine-wide installs into a read-only
+/// `C:\Program Files\...` store user data here, in `<APPDATA>/m3u8-studio`.
 pub fn app_home() -> Option<&'static Path> {
     static HOME: OnceLock<Option<PathBuf>> = OnceLock::new();
     HOME.get_or_init(|| {
@@ -61,10 +64,7 @@ pub fn app_home() -> Option<&'static Path> {
                 return Some(dir);
             }
         }
-        if let Some(dir) = std::env::current_exe()
-            .ok()
-            .and_then(|exe| exe.parent().map(Path::to_path_buf))
-        {
+        if let Some(dir) = exe_dir() {
             if is_writable(&dir) {
                 return Some(dir);
             }
@@ -79,27 +79,51 @@ pub fn app_home() -> Option<&'static Path> {
     .as_deref()
 }
 
-/// Unpack (or refresh) the extension inside the app folder.
-pub fn ensure_installed() -> Option<PathBuf> {
-    let dir = app_home()?.join("extension");
-    std::fs::create_dir_all(dir.join("icons")).ok()?;
+/// Folder containing the executable, if known.
+fn exe_dir() -> Option<PathBuf> {
+    std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(Path::to_path_buf))
+}
 
-    let stamp = dir.join(".installed-version");
+fn extension_complete(dir: &Path) -> bool {
+    TEXT_FILES.iter().all(|(name, _)| dir.join(name).is_file())
+        && ICON_FILES.iter().all(|(name, _)| dir.join(name).is_file())
+}
+
+fn stamp_matches(dir: &Path, wanted: &str) -> bool {
+    std::fs::read_to_string(dir.join(".installed-version"))
+        .map(|s| s.trim() == wanted)
+        .unwrap_or(false)
+}
+
+/// Unpack (or refresh) the extension. A ready-made `extension/` folder shipped
+/// next to the executable (installer / release archive) is used directly, even
+/// when it lives in a read-only directory like `C:\Program Files`; otherwise
+/// the embedded copy is written into a writable app folder.
+pub fn ensure_installed() -> Option<PathBuf> {
     let wanted = env!("CARGO_PKG_VERSION");
-    let current = std::fs::read_to_string(&stamp).unwrap_or_default();
-    let complete = TEXT_FILES.iter().all(|(name, _)| dir.join(name).is_file())
-        && ICON_FILES.iter().all(|(name, _)| dir.join(name).is_file());
-    if current.trim() == wanted && complete {
-        return Some(dir);
+
+    // 1. Prefer a complete, version-matched extension bundled next to the exe.
+    if let Some(bundled) = exe_dir().map(|d| d.join("extension")) {
+        if extension_complete(&bundled) && stamp_matches(&bundled, wanted) {
+            return Some(bundled);
+        }
     }
 
+    // 2. Unpack the embedded copy into a writable home.
+    let dir = app_home()?.join("extension");
+    std::fs::create_dir_all(dir.join("icons")).ok()?;
+    if stamp_matches(&dir, wanted) && extension_complete(&dir) {
+        return Some(dir);
+    }
     for (name, contents) in TEXT_FILES {
         std::fs::write(dir.join(name), contents).ok()?;
     }
     for (name, bytes) in ICON_FILES {
         std::fs::write(dir.join(name), bytes).ok()?;
     }
-    std::fs::write(&stamp, wanted).ok()?;
+    std::fs::write(dir.join(".installed-version"), wanted).ok()?;
     Some(dir)
 }
 

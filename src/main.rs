@@ -794,8 +794,9 @@ impl AppState {
             ui.set_pending_count(pending as i32);
             ui.set_finished_count(finished as i32);
             ui.set_summary(summary.into());
-            ui.set_activity_open(self.activity_open);
-            ui.set_log_text(self.logs.iter().cloned().collect::<Vec<_>>().join("\n").into());
+            // `set_log_text` / `set_activity_open` are updated only when they
+            // actually change (see `log`, `toggle_activity`, startup), so we
+            // don't rebuild a 240-line string on every 250 ms tick.
         }
     }
 

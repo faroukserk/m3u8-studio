@@ -35,12 +35,15 @@ AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}/issues
 AppUpdatesURL={#MyAppURL}/releases
-DefaultDirName={localappdata}\Programs\{#MyAppName}
+DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
-; Per-user install: the install folder stays writable, so the app can keep
-; settings, downloads and the unpacked extension next to the executable.
-PrivilegesRequired=lowest
+; Machine-wide install into C:\Program Files\m3u8 studio (x64 edition of
+; Program Files on 64-bit Windows). Requires administrator rights. The install
+; folder holds the executable, license, README and read-only `extension`;
+; user data (settings, downloads) lands in a writable folder — `%APPDATA%\m3u8-studio`
+; for normal users — because Program Files is read-only.
+PrivilegesRequired=admin
 OutputDir=..
 OutputBaseFilename=m3u8-studio-{#MyAppVersion}-windows-x86_64-setup
 Compression=lzma2/max
@@ -63,8 +66,6 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Source: "{#MyAppBinary}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
-; Ready-to-load extension. The app refreshes this folder itself when the
-; version changes, so the stamp file is deliberately not shipped.
 Source: "..\extension\*"; DestDir: "{app}\extension"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: ".installed-version"
 
 [Icons]
@@ -82,6 +83,14 @@ Type: filesandordirs; Name: "{app}\extension"
 Type: filesandordirs; Name: "{app}\data"
 
 [Code]
+// Ship a version-stamped extension so the app uses it read-only from
+// C:\Program Files without needing write access.
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then
+    SaveStringToFile(ExpandConstant('{app}\extension\.installed-version'), '{#MyAppVersion}', False);
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   DownloadsDir: String;

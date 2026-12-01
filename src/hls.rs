@@ -184,10 +184,16 @@ pub fn decrypt_segment(key: &[u8; 16], iv: &[u8; 16], data: &[u8]) -> Result<Vec
         ));
     }
     let mut buf = data.to_vec();
-    let pt = Aes128CbcDec::new(key.into(), iv.into())
-        .decrypt_padded_mut::<cbc::cipher::block_padding::Pkcs7>(&mut buf)
-        .map_err(|e| format!("AES-128-CBC decrypt failed (bad key/IV/segment): {e}"))?;
-    Ok(pt.to_vec())
+    // Decrypt in place, then truncate the padding — no second copy of the
+    // segment is made. `buf` is the output once `pt_len` is known.
+    let pt_len = {
+        let pt = Aes128CbcDec::new(key.into(), iv.into())
+            .decrypt_padded_mut::<cbc::cipher::block_padding::Pkcs7>(&mut buf)
+            .map_err(|e| format!("AES-128-CBC decrypt failed (bad key/IV/segment): {e}"))?;
+        pt.len()
+    };
+    buf.truncate(pt_len);
+    Ok(buf)
 }
 
 /// Media-sequence-number IV: 128-bit big-endian.

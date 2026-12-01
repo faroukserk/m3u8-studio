@@ -47,30 +47,40 @@ if you encounter any issues. just post them in ussues tab!
   optional *Also remove the downloaded file* toggle (pre-checked when a file
   exists on disk). Cancel leaves both the task and the file untouched.
 - **Settings remembered** — format, destination, restart interval, auto-start,
-  and activity-panel state live in `data\settings.txt` inside the app folder.
+  and activity-panel state live in `data\settings.txt`: inside the app folder
+  for portable/per-user installs, or `%APPDATA%\m3u8-studio\data\settings.txt`
+  when `C:\Program Files\m3u8 studio` is read-only.
 - **One folder, no dependencies** — the Windows build links the C runtime
-  statically. Settings (`data\`), downloads (`downloads\`) and the browser
-  extension (`extension\`) all live beside the executable, so the app is fully
-  portable: install it, or copy the folder to a USB stick.
+  statically. In a portable or per-user install, settings (`data\`), downloads
+  (`downloads\`) and the browser extension (`extension\`) all live beside the
+  executable.
 
 ## Install on Windows
 
 Download `m3u8-studio-<version>-windows-x86_64-setup.exe` from the
 [releases page](https://github.com/faroukserk/m3u8-studio/releases) and run it.
-The installer is built with **Inno Setup** and needs no administrator rights:
+The installer is built with **Inno Setup**:
 
-- Installs to `%LOCALAPPDATA%\Programs\m3u8 studio` (one folder).
+- **Installs into `C:\Program Files\m3u8 studio`** (app name: `m3u8 studio`;
+  on 64-bit Windows, `{autopf}` = `C:\Program Files`, not `Program Files (x86)`).
+- **Requires administrator rights** (machine-wide install). You'll get a UAC
+  prompt.
 - Adds Start Menu entries and an optional desktop shortcut, plus an uninstaller
   in *Settings → Apps*.
-- Ships the executable, license and the ready-to-load extension folder. The
-  first launch creates `data\` (settings) and refreshes `extension\`; the first
-  download creates `downloads\`.
+- Ships the executable, license, README and a ready-to-load `extension\` folder
+  (version-stamped; used read-only from `C:\Program Files`).
+- **User data stays out of `C:\Program Files`:** because `C:\Program Files` is
+  read-only for normal users, the app writes settings to
+  `%APPDATA%\m3u8-studio\data\settings.txt` and downloads to
+  `%APPDATA%\m3u8-studio\downloads\` (you can pick a different destination in
+  the app). Set `M3U8_STUDIO_HOME` to force a data folder.
 - The executable links the C runtime statically, so no VC++ redistributable is
   required.
 
-The `.zip` build remains fully portable: extract it anywhere writable and the
-same single-folder layout is used. Set `M3U8_STUDIO_HOME` to force a different
-data folder. If the executable sits in a read-only location, the app falls back
+**Portable alternative (self-contained single folder):** the `.zip` build can be
+extracted anywhere writable; then settings, downloads and extension all live in
+that one folder. If `C:\Program Files\m3u8 studio` is run as admin, or the exe
+folder is otherwise writable, the app keeps data there; otherwise it falls back
 to `%APPDATA%\m3u8-studio`.
 
 ## Build and run
@@ -158,7 +168,7 @@ responses include permissive CORS headers.
 
 | Method | Path | Result |
 | --- | --- | --- |
-| `GET` | `/ping` | `{"ok":true,"app":"m3u8 studio","version":"1.3.2"}` |
+| `GET` | `/ping` | `{"ok":true,"app":"m3u8 studio","version":"1.3.3"}` |
 | `GET` | `/status` | active/pending counts, auto-start flag, per-stream state |
 | `GET` | `/list` | URLs currently in the queue |
 | `POST` | `/add?url=…&title=…` | queue a stream; needs `X-M3U8-Studio: 1`; also accepts a JSON body |
