@@ -65,6 +65,12 @@ Observed facts (evidence in the investigation record):
   folder; user data falls back to `%APPDATA%\m3u8-studio`. The portable zip
   shares a single self-contained folder: executable, `extension\`, `data\`,
   `downloads\`.
+- **Browser auto-install (silent enterprise policy):** `installer/postinstall-extension.ps1`
+  + task `extensioninstall`/`extensionautoload` + `runasoriginaluser`; optional
+  `extensionpolicy` + `installer/install-extension-policy.ps1` writes Chromium
+  `ExtensionInstallForcelist` + `ExtensionInstallSources` + Firefox `policies.json`
+  `ExtensionSettings` `force_installed`, removes on `[UninstallRun]`; honest
+  prerequisites in `installer/PUBLISHING.md`.
 - Memory / performance: `src/hls.rs` decrypts segments in place and returns
   the buffer without a second copy; `src/main.rs` doesn't rebuild the 240-line
   activity-log string on every 250 ms tick (only on change) and no longer

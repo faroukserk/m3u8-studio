@@ -64,6 +64,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 Name: "extensioninstall"; Description: "Open my browser to install the bundled extension (recommended)"; GroupDescription: "Browser extension:"
 Name: "extensionautoload"; Description: "Also load it automatically in a separate browser profile (Chromium --load-extension)"; GroupDescription: "Browser extension:"; Flags: unchecked
+Name: "extensionpolicy"; Description: "Silently force-install a SIGNED store-published extension via enterprise policy (admin + managed + restart)"; GroupDescription: "Browser extension:"; Flags: unchecked
 
 [Files]
 Source: "{#MyAppBinary}"; DestDir: "{app}"; Flags: ignoreversion
@@ -71,6 +72,7 @@ Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\extension\*"; DestDir: "{app}\extension"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: ".installed-version"
 Source: "..\installer\postinstall-extension.ps1"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\installer\install-extension-policy.ps1"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
@@ -84,6 +86,13 @@ Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChang
 ; original user so we don't launch a browser elevated. See postinstall-extension.ps1.
 Filename: "{win}\System32\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\postinstall-extension.ps1"" -AppDir ""{app}"""; Description: "Open my browser to install the extension"; Tasks: extensioninstall; Flags: nowait postinstall runasoriginaluser
 Filename: "{win}\System32\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\postinstall-extension.ps1"" -AppDir ""{app}"" -AutoLoad"; Description: "Load the extension in a separate browser profile"; Tasks: extensionautoload; Flags: nowait postinstall runasoriginaluser
+; Optional silent force-install via enterprise policy. Needs a SIGNED
+; store-published extension + store IDs / signed XPI + managed device + admin.
+; We run as admin for policy, but never launch a browser elevated. See PUBLISHING.md.
+Filename: "{win}\System32\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\install-extension-policy.ps1"" -AppDir ""{app}"""; Description: "Silently force-install a signed store-published extension"; Tasks: extensionpolicy; Flags: nowait postinstall
+
+[UninstallRun]
+Filename: "{win}\System32\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\install-extension-policy.ps1"" -AppDir ""{app}"" -Remove"; Flags: nowait; RunOnceId: "m3u8-studio-remove-extension-policy"
 
 [UninstallDelete]
 ; Runtime data that can be regenerated. Downloads are user content: the

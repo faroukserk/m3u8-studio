@@ -88,13 +88,25 @@ The installer is built with **Inno Setup**:
     task launches Chromium with `--load-extension=... --user-data-dir=...`
     (a dedicated `m3u8 studio` profile where the extension is loaded for that
     session).
+  - optional unchecked **"Silently force-install a SIGNED store-published
+    extension"** task (`extensionpolicy`) runs `install-extension-policy.ps1`
+    to write **Chromium `ExtensionInstallForcelist` + `ExtensionInstallSources`**
+    (Chrome/Chromium/Edge/Brave/Vivaldi/Opera/Arc `HKLM\SOFTWARE\Policies\...`)
+    and **Firefox `distribution\policies.json` `ExtensionSettings`
+    `force_installed`**; removes them on uninstall. Silent install only
+    works once you publish a signed extension and set `M3U8_CWS_ID`,
+    `M3U8_EDGE_ID`, `M3U8_FIREFOX_XPI_URL`, etc.; **requires admin + restart +
+    not-run-elevated browser + managed device for non-store sources; no-ops
+    without signed IDs**. See `installer/PUBLISHING.md`. Not faked.
   
   **Honest limit:** no browser lets an external installer *silently* install an
   unpacked/self-signed extension into your *existing* profile. Fully silent
-  installation requires a Chrome Web Store / Mozilla-signed listing or
-  **enterprise policy** (`ExtensionInstallForcelist` + self-hosted signed
-  CRX/XPI + `update.xml`, admin; see Chrome/Edge/Firefox policy docs). Safari
-  can't. We automate everything browsers allow, and don't fake a silent install.
+  installation requires a **Chrome Web Store / Edge Add-ons / Mozilla-signed
+  (AMO) listing** or **enterprise policy** (`ExtensionInstallForcelist` +
+  `ExtensionInstallSources` + signed CRX/XPI + update XML + admin; Chromium
+  non-store needs a managed device; Firefox needs a signed XPI; Chrome 136+
+  blocks `--load-extension`/`--remote-debugging-port` on the default profile).
+  We automate everything browsers allow, and don't fake a silent install.
 
 **Portable alternative (self-contained single folder):** the `.zip` build can be
 extracted anywhere writable; then settings, downloads and extension all live in
@@ -187,7 +199,7 @@ responses include permissive CORS headers.
 
 | Method | Path | Result |
 | --- | --- | --- |
-| `GET` | `/ping` | `{"ok":true,"app":"m3u8 studio","version":"1.3.4"}` |
+| `GET` | `/ping` | `{"ok":true,"app":"m3u8 studio","version":"1.3.5"}` |
 | `GET` | `/status` | active/pending counts, auto-start flag, per-stream state |
 | `GET` | `/list` | URLs currently in the queue |
 | `POST` | `/add?url=…&title=…` | queue a stream; needs `X-M3U8-Studio: 1`; also accepts a JSON body |
