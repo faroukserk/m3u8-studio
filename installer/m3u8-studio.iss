@@ -53,7 +53,7 @@ WizardStyle=modern
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 UninstallDisplayIcon={app}\{#MyAppExeName}
-CloseApplications=yes
+CloseApplications=force
 RestartApplications=no
 SetupLogging=yes
 
@@ -92,6 +92,9 @@ Filename: "{win}\System32\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-
 Filename: "{win}\System32\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\install-extension-policy.ps1"" -AppDir ""{app}"""; Description: "Silently force-install a signed store-published extension"; Tasks: extensionpolicy; Flags: nowait postinstall
 
 [UninstallRun]
+; The app hides to the system tray on window-close and won't quit itself;
+; force-close it before removing files so nothing keeps running in background.
+Filename: "{sys}\taskkill.exe"; Parameters: "/f /im {#MyAppExeName}"; Flags: runhidden waituntilterminated; RunOnceId: "m3u8-studio-kill-before-uninstall"
 Filename: "{win}\System32\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\install-extension-policy.ps1"" -AppDir ""{app}"" -Remove"; Flags: nowait; RunOnceId: "m3u8-studio-remove-extension-policy"
 
 [UninstallDelete]
