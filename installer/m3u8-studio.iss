@@ -1,15 +1,16 @@
-; Inno Setup script for m3u8 studio (per-user, fully self-contained).
+; Inno Setup script for m3u8 studio (machine-wide, app name "m3u8 studio").
 ;
 ; Build locally:
-;   ISCC.exe /DMyAppVersion=1.3.0 installer\m3u8-studio.iss
+;   ISCC.exe /DMyAppVersion=1.3.3 installer\m3u8-studio.iss
 ;
 ; CI overrides the binary location with:
 ;   /DMyAppBinary=<repo>\target\<triple>\release\m3u8-studio.exe
 ;
-; The installer puts the executable, the bundled browser extension, settings
-; and downloads inside one writable folder:
-;   %LOCALAPPDATA%\Programs\m3u8 studio
-; No admin rights and no VC++ redistributable are required.
+; Installs into C:\Program Files\m3u8 studio (x64 edition; admin rights).
+; Ships a read-only, version-stamped `extension` folder; user data falls back
+; to a writable folder because C:\Program Files is read-only for normal users.
+; After install it can automatically open the browser to install the extension
+; (see `postinstall-extension.ps1` + tasks).
 
 #define MyAppName "m3u8 studio"
 #define MyAppPublisher "faroukserk"
@@ -61,12 +62,15 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+Name: "extensioninstall"; Description: "Open my browser to install the bundled extension (recommended)"; GroupDescription: "Browser extension:"
+Name: "extensionautoload"; Description: "Also load it automatically in a separate browser profile (Chromium --load-extension)"; GroupDescription: "Browser extension:"; Flags: unchecked
 
 [Files]
 Source: "{#MyAppBinary}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\extension\*"; DestDir: "{app}\extension"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: ".installed-version"
+Source: "..\installer\postinstall-extension.ps1"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
@@ -75,6 +79,11 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: de
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+; Automated browser-extension step: reveal the ready-to-load folder + open the
+; browser's extensions page (and optionally --load-extension). Runs as the
+; original user so we don't launch a browser elevated. See postinstall-extension.ps1.
+Filename: "{win}\System32\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\postinstall-extension.ps1"" -AppDir ""{app}"""; Description: "Open my browser to install the extension"; Tasks: extensioninstall; Flags: nowait postinstall runasoriginaluser
+Filename: "{win}\System32\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\postinstall-extension.ps1"" -AppDir ""{app}"" -AutoLoad"; Description: "Load the extension in a separate browser profile"; Tasks: extensionautoload; Flags: nowait postinstall runasoriginaluser
 
 [UninstallDelete]
 ; Runtime data that can be regenerated. Downloads are user content: the

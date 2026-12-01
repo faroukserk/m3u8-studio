@@ -76,6 +76,25 @@ The installer is built with **Inno Setup**:
   the app). Set `M3U8_STUDIO_HOME` to force a data folder.
 - The executable links the C runtime statically, so no VC++ redistributable is
   required.
+- **Automated browser-extension step** — a checked **"Open my browser to install
+  the bundled extension"** task, after install:
+  - reveals the ready-to-load `C:\Program Files\m3u8 studio\extension` folder,
+  - opens your browser's extensions page automatically
+    (`chrome://extensions`, `edge://extensions`, or `about:debugging`), and runs
+    it as *you* (not elevated);
+  - one click: **Load unpacked** (Chrome/Edge) or **Load Temporary Add-on**
+    (Firefox) on `extension`, picking `manifest.json`, or `manifest.firefox.json`.
+  - optional unchecked **"Load it automatically in a separate browser profile"**
+    task launches Chromium with `--load-extension=... --user-data-dir=...`
+    (a dedicated `m3u8 studio` profile where the extension is loaded for that
+    session).
+  
+  **Honest limit:** no browser lets an external installer *silently* install an
+  unpacked/self-signed extension into your *existing* profile. Fully silent
+  installation requires a Chrome Web Store / Mozilla-signed listing or
+  **enterprise policy** (`ExtensionInstallForcelist` + self-hosted signed
+  CRX/XPI + `update.xml`, admin; see Chrome/Edge/Firefox policy docs). Safari
+  can't. We automate everything browsers allow, and don't fake a silent install.
 
 **Portable alternative (self-contained single folder):** the `.zip` build can be
 extracted anywhere writable; then settings, downloads and extension all live in
@@ -168,7 +187,7 @@ responses include permissive CORS headers.
 
 | Method | Path | Result |
 | --- | --- | --- |
-| `GET` | `/ping` | `{"ok":true,"app":"m3u8 studio","version":"1.3.3"}` |
+| `GET` | `/ping` | `{"ok":true,"app":"m3u8 studio","version":"1.3.4"}` |
 | `GET` | `/status` | active/pending counts, auto-start flag, per-stream state |
 | `GET` | `/list` | URLs currently in the queue |
 | `POST` | `/add?url=…&title=…` | queue a stream; needs `X-M3U8-Studio: 1`; also accepts a JSON body |
