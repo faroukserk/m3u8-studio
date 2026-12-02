@@ -10,6 +10,7 @@ import {
     GhostButton,
     TextButton,
     TaskCard,
+    Toggle,
 } from "widgets.slint";
 export { TrayIcon } from "tray.slint";
 
@@ -207,9 +208,16 @@ component SetupOverlay inherits Rectangle {
     in property <string> bridge-address;
     in property <string> extension-path;
     in property <bool> bridge-ok;
+    in-out property <bool> auto-update: true;
+    in property <string> update-status: "";
+    in property <string> update-version: "";
+    in property <bool> update-available: false;
     callback close();
     callback open-folder();
     callback copy-address();
+    callback check-update();
+    callback install-update();
+    callback auto-update-changed(bool);
 
     background: #04060BC7;
 
@@ -343,6 +351,45 @@ component SetupOverlay inherits Rectangle {
             }
 
             Rectangle { vertical-stretch: 1; min-height: 12px; }
+
+            // App self-update from GitHub Releases.
+            Rectangle { height: 1px; background: Tokens.border; }
+            Rectangle { height: 12px; }
+
+            HorizontalLayout {
+                spacing: 8px;
+                cross-axis-alignment: center;
+                Label {
+                    text: "Updates";
+                    size: 12px;
+                    weight: 600;
+                    horizontal-stretch: 1;
+                }
+                Label { text: "Auto-update"; size: 10px; tone: Tokens.dim; }
+                Toggle {
+                    checked: root.auto-update;
+                    toggled => { root.auto-update-changed(self.checked); }
+                }
+            }
+            Rectangle { height: 4px; }
+            Label {
+                text: root.update-status;
+                size: 9.5px;
+                tone: Tokens.dim;
+                multiline: true;
+            }
+            Rectangle { height: 6px; }
+            HorizontalLayout {
+                spacing: 8px;
+                GhostButton { text: "Check for updates"; clicked => { root.check-update(); } }
+                PrimaryButton {
+                    text: root.update-available ? "Install update" : "Update";
+                    enabled: root.update-available;
+                    clicked => { root.install-update(); }
+                }
+            }
+
+            Rectangle { height: 12px; }
 
             HorizontalLayout {
                 spacing: 8px;
@@ -563,6 +610,10 @@ export component AppWindow inherits Window {
     in-out property <string> remove-file-name: "";
     in-out property <bool> remove-file-exists: false;
     in-out property <bool> remove-file: false;
+    in-out property <bool> auto-update: true;
+    in-out property <string> update-status: "";
+    in-out property <string> update-version: "";
+    in-out property <bool> update-available: false;
 
     callback add-url(string);
     callback send-clipboard();
@@ -587,6 +638,9 @@ export component AppWindow inherits Window {
     callback copy-bridge();
     callback open-kofi();
     callback minimize-to-tray();
+    callback check-update();
+    callback install-update();
+    callback auto-update-changed(bool);
 
     title: "m3u8 studio";
     icon: @image-url("../extension/icons/icon128.png");
@@ -868,8 +922,15 @@ export component AppWindow inherits Window {
         bridge-address: root.bridge-address;
         extension-path: root.extension-path;
         bridge-ok: root.bridge-ok;
+        auto-update: root.auto-update;
+        update-status: root.update-status;
+        update-version: root.update-version;
+        update-available: root.update-available;
         close => { root.close-setup(); }
         open-folder => { root.open-extension-folder(); }
         copy-address => { root.copy-bridge(); }
+        check-update => { root.check-update(); }
+        install-update => { root.install-update(); }
+        auto-update-changed(v) => { root.auto-update-changed(v); }
     }
 }

@@ -13,6 +13,7 @@
 mod bridge;
 mod extension;
 mod hls;
+mod update;
 
 slint::include_modules!();
 
@@ -99,6 +100,7 @@ struct Settings {
     restart: i32,
     auto_start: bool,
     activity: bool,
+    auto_update: bool,
 }
 
 impl Default for Settings {
@@ -109,6 +111,7 @@ impl Default for Settings {
             restart: 10,
             auto_start: true,
             activity: false,
+            auto_update: true,
         }
     }
 }
@@ -152,6 +155,7 @@ fn load_settings() -> Settings {
             }
             "auto_start" => out.auto_start = value.trim() != "0",
             "activity" => out.activity = value.trim() == "1",
+            "auto_update" => out.auto_update = value.trim() != "0",
             _ => {}
         }
     }
@@ -169,17 +173,26 @@ fn load_settings() -> Settings {
                 out.restart,
                 out.auto_start,
                 out.activity,
+                out.auto_update,
             ),
         );
     }
     out
 }
 
-fn settings_body(format: usize, dest: &str, restart: i32, auto_start: bool, activity: bool) -> String {
+fn settings_body(
+    format: usize,
+    dest: &str,
+    restart: i32,
+    auto_start: bool,
+    activity: bool,
+    auto_update: bool,
+) -> String {
     format!(
-        "format={format}\ndest={dest}\nrestart={restart}\nauto_start={}\nactivity={}\n",
+        "format={format}\ndest={dest}\nrestart={restart}\nauto_start={}\nactivity={}\nauto_update={}\n",
         if auto_start { 1 } else { 0 },
-        if activity { 1 } else { 0 }
+        if activity { 1 } else { 0 },
+        if auto_update { 1 } else { 0 }
     )
 }
 
@@ -193,8 +206,122 @@ fn save_settings(state: &AppState) {
         state.restart,
         state.auto_start,
         state.activity_open,
+        state.auto_update,
     );
     let _ = std::fs::write(path, body);
+}
+
+// ---------------------------------------------------------------------------
+// Self-update
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone)]
+enum UpdateEvent {
+    Checking,
+    UpToDate,
+    Failed(String),
+    Available(update::Update),
+    InstallerLaunched,
+    InstallFailed(String),
+}
+
+impl AppState {
+    fn set_update_status(&mut self, text: impl Into<String>) {
+        let text: String = text.into();
+        if let Some(ui) = self.ui() {
+            ui.set_update_status(text.clone().into());
+        }
+        self.log(format!("Update: {text}"));
+    }
+
+    fn check_update(&mut self) {
+        if update::update_disabled() {
+            self.set_update_status("Update check disabled (M3U8_UPDATE_DISABLED=1)");
+            return;
+        }
+        self.set_update_status(format!("Checking GitHub Releases… (current {})", update::current_version()));
+        let tx = self.update_tx.clone();
+        let _ = tx.send(UpdateEvent::Checking);
+        std::thread::spawn(move || {
+            let event = match update::check_latest() {
+                Ok(Some(u)) => UpdateEvent::Available(u),
+                Ok(None) => UpdateEvent::UpToDate,
+                Err(e) => UpdateEvent::Failed(e),
+            };
+            let _ = tx.send(event);
+        });
+    }
+
+    fn install_update(&mut self) {
+        let Some(u) = self.update_available.clone() else {
+            self.set_update_status("No update available");
+            return;
+        };
+        // Windows: silent Inno installer; otherwise open the release page.
+        if let (Some(url), Some(name)) = (u.installer_url.clone(), u.installer_name.clone()) {
+            self.set_update_status(format!("Downloading {}…", name));
+            let tx = self.update_tx.clone();
+            std::thread::spawn(move || match update::apply_windows_installer(&url, &name) {
+                Ok(_) => {
+                    let _ = tx.send(UpdateEvent::InstallerLaunched);
+                }
+                Err(e) => {
+                    let _ = tx.send(UpdateEvent::InstallFailed(e));
+                }
+            });
+        } else {
+            self.set_update_status(format!("No Windows installer asset; opening {}", u.release_url));
+            let _ = update::open_release_page(&u);
+            self.toast(format!("Update {} on GitHub", u.version));
+        }
+    }
+
+    fn drain_updates(&mut self) {
+        loop {
+            match self.update_rx.try_recv() {
+                Ok(event) => self.handle_update(event),
+                Err(TryRecvError::Empty) | Err(TryRecvError::Disconnected) => break,
+            }
+        }
+    }
+
+    fn handle_update(&mut self, event: UpdateEvent) {
+        match event {
+            UpdateEvent::Checking => self.set_update_status("Checking…"),
+            UpdateEvent::UpToDate => {
+                self.set_update_status(format!("Up to date ({})", update::current_version()));
+                self.update_available = None;
+                if let Some(ui) = self.ui() { ui.set_update_available(false); }
+            }
+            UpdateEvent::Failed(e) => self.set_update_status(format!("Update check failed: {e}")),
+            UpdateEvent::Available(u) => {
+                self.set_update_status(format!("Update {} available", u.version));
+                if let Some(ui) = self.ui() {
+                    ui.set_update_available(true);
+                    ui.set_update_version(u.version.clone().into());
+                }
+                self.toast(format!("Update {} available", u.version));
+                let has_installer = u.installer_url.is_some() && cfg!(target_os = "windows");
+                let auto = self.auto_update && has_installer && !update::update_disabled();
+                self.update_available = Some(u);
+                if auto {
+                    self.install_update();
+                }
+            }
+            UpdateEvent::InstallerLaunched => {
+                self.set_update_status("Installer launched; quitting…".to_string());
+                // installer force-closes + relaunches the app; quit this instance
+                let _ = slint::quit_event_loop();
+            }
+            UpdateEvent::InstallFailed(e) => self.set_update_status(format!("Install failed: {e}")),
+        }
+    }
+
+    fn set_auto_update(&mut self, on: bool) {
+        self.auto_update = on;
+        if let Some(ui) = self.ui() { ui.set_auto_update(on); }
+        save_settings(self);
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -224,6 +351,10 @@ struct AppState {
     received: u32,
     extension_dir: Option<PathBuf>,
     toast_until: Option<Instant>,
+    auto_update: bool,
+    update_tx: std::sync::mpsc::Sender<UpdateEvent>,
+    update_rx: std::sync::mpsc::Receiver<UpdateEvent>,
+    update_available: Option<update::Update>,
 }
 
 impl AppState {
@@ -655,6 +786,7 @@ impl AppState {
         }
 
         self.drain_bridge();
+        self.drain_updates();
 
         let received = self.bridge_received.load(Ordering::SeqCst) as u32;
         if received != self.received {
@@ -1312,6 +1444,33 @@ fn wire(state: Rc<RefCell<AppState>>, ui: &AppWindow) {
             }
         }
     });
+
+    ui.on_check_update({
+        let state = state.clone();
+        move || {
+            if let Ok(mut s) = state.try_borrow_mut() {
+                s.check_update();
+            }
+        }
+    });
+
+    ui.on_install_update({
+        let state = state.clone();
+        move || {
+            if let Ok(mut s) = state.try_borrow_mut() {
+                s.install_update();
+            }
+        }
+    });
+
+    ui.on_auto_update_changed({
+        let state = state.clone();
+        move |on| {
+            if let Ok(mut s) = state.try_borrow_mut() {
+                s.set_auto_update(on);
+            }
+        }
+    });
 }
 
 // ---------------------------------------------------------------------------
@@ -1355,6 +1514,7 @@ fn main() -> Result<(), slint::PlatformError> {
     let extension_dir = extension::ensure_installed();
 
     let (tx, rx) = std::sync::mpsc::channel::<bridge::Incoming>();
+    let (update_tx, update_rx) = std::sync::mpsc::channel::<UpdateEvent>();
     let (bridge_ok, bridge_address, bridge_state, bridge_received) = match bridge::spawn(tx) {
         Ok(info) => (
             true,
@@ -1379,6 +1539,10 @@ fn main() -> Result<(), slint::PlatformError> {
     ui.set_restart_secs(settings.restart);
     ui.set_auto_start(settings.auto_start);
     ui.set_activity_open(settings.activity);
+    ui.set_auto_update(settings.auto_update);
+    ui.set_update_available(false);
+    ui.set_update_version("".into());
+    ui.set_update_status(format!("Ready · m3u8 studio {}", update::current_version()).into());
     ui.set_bridge_ok(bridge_ok);
     ui.set_bridge_address(bridge_address.clone().into());
     ui.set_extension_path(
@@ -1416,6 +1580,10 @@ fn main() -> Result<(), slint::PlatformError> {
         received: 0,
         extension_dir,
         toast_until: None,
+        auto_update: settings.auto_update,
+        update_tx,
+        update_rx,
+        update_available: None,
     }));
 
     wire(state.clone(), &ui);
@@ -1439,6 +1607,12 @@ fn main() -> Result<(), slint::PlatformError> {
             s.log(format!("Extension ready at {}", dir.display()));
         }
         s.sync_ui();
+        // Automatically check GitHub Releases for a newer version. If
+        // `auto_update` is on (default) and a Windows installer asset exists,
+        // it will download + install + relaunch; failures are non-fatal.
+        if s.auto_update && !update::update_disabled() {
+            s.check_update();
+        }
         if !bridge_ok {
             s.toast("Bridge offline — extension can't connect");
         }
