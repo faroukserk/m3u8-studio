@@ -1539,6 +1539,7 @@ fn main() -> Result<(), slint::PlatformError> {
     ui.set_restart_secs(settings.restart);
     ui.set_auto_start(settings.auto_start);
     ui.set_activity_open(settings.activity);
+    ui.set_app_version(update::current_version().into());
     ui.set_auto_update(settings.auto_update);
     ui.set_update_available(false);
     ui.set_update_version("".into());

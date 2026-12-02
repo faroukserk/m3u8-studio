@@ -9,8 +9,8 @@
   --text: #e9ecf4;
   --dim: #9aa3b7;
   --faint: #646e85;
-  --accent: #7c8cff;
-  --accent-2: #b083ff;
+  --accent: #4c8dff;
+  --accent-2: #38bdf8;
   --green: #3ddc97;
   --red: #ff6b81;
   --amber: #f5b860;
@@ -157,7 +157,7 @@ main {
   height: 42px;
   border: 0;
   border-radius: 10px;
-  background: linear-gradient(115deg, #7c8cff 0%, #b083ff 100%);
+  background: linear-gradient(115deg, #4c8dff 0%, #38bdf8 100%);
   color: #0a0d14;
   font: inherit;
   font-size: 12.5px;
@@ -353,8 +353,8 @@ main {
   display: inline-flex;
   align-items: center;
   border-radius: 4px;
-  background: #7c8cff14;
-  color: #aab5ff;
+  background: #4c8dff14;
+  color: #bfd8ff;
   font-size: 8.5px;
   letter-spacing: 0.3px;
   text-transform: uppercase;
@@ -381,8 +381,8 @@ main {
 }
 
 .chip.working {
-  background: #7c8cff1a;
-  color: #b3bdff;
+  background: #4c8dff1a;
+  color: #c2dbff;
 }
 
 .send {
@@ -460,8 +460,8 @@ main {
   display: grid;
   place-items: center;
   border-radius: 12px;
-  background: #7c8cff14;
-  border: 1px solid #7c8cff2e;
+  background: #4c8dff14;
+  border: 1px solid #4c8dff2e;
   margin-bottom: 10px;
 }
 

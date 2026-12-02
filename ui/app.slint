@@ -300,7 +300,7 @@ component SetupOverlay inherits Rectangle {
             Rectangle { height: 10px; }
             SetupStep {
                 number: "2";
-                text: "Open chrome://extensions, enable Developer mode, click Load unpacked and choose the folder below.";
+                text: "Open chrome://extensions or edge://extensions, enable Developer mode, click Load unpacked and choose the folder below.";
             }
             Rectangle { height: 10px; }
             SetupStep {
@@ -610,6 +610,7 @@ export component AppWindow inherits Window {
     in-out property <string> remove-file-name: "";
     in-out property <bool> remove-file-exists: false;
     in-out property <bool> remove-file: false;
+    in-out property <string> app-version: "";
     in-out property <bool> auto-update: true;
     in-out property <string> update-status: "";
     in-out property <string> update-version: "";
@@ -667,6 +668,7 @@ export component AppWindow inherits Window {
         spacing: 0px;
 
         Sidebar {
+            version: root.app-version;
             selected-format: root.selected-format;
             dest-dir: root.dest-dir;
             restart-secs: root.restart-secs;
@@ -883,7 +885,7 @@ export component AppWindow inherits Window {
                         GhostButton {
                             text: "Ko-fi";
                             icon: Icons.heart;
-                            tone: #C89BFF;
+                            tone: Tokens.accent-text;
                             clicked => { root.open-kofi(); }
                         }
                         TextButton {

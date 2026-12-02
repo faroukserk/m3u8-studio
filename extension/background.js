@@ -43,7 +43,7 @@ function setBadge(tabId, count) {
   if (tabId == null || tabId < 0) return;
   const text = count <= 0 ? "" : count > 9 ? "9+" : String(count);
   ignore(EXT.action.setBadgeText({ tabId, text }));
-  ignore(EXT.action.setBadgeBackgroundColor({ tabId, color: "#7C8CFF" }));
+  ignore(EXT.action.setBadgeBackgroundColor({ tabId, color: "#4C8DFF" }));
   if (EXT.action.setBadgeTextColor) {
     ignore(EXT.action.setBadgeTextColor({ tabId, color: "#0A0D14" }));
   }
