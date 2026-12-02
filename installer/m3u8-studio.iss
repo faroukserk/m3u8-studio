@@ -77,12 +77,12 @@ Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall runasoriginaluser
 ; Guided browser-extension step: reveal the ready-to-load folder + open the
 ; browser's extensions page. The user clicks "Load unpacked" / "Load Temporary
 ; Add-on" once. Runs as the original user so we never launch a browser elevated.
 ; See postinstall-extension.ps1.
-Filename: "{win}\System32\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\postinstall-extension.ps1"" -AppDir ""{app}"""; Description: "Open my browser to install the extension"; Tasks: extensioninstall; Flags: nowait postinstall runasoriginaluser
+Filename: "{win}\System32\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\postinstall-extension.ps1"" -AppDir ""{app}"""; Description: "Open my browser to install the extension"; Tasks: extensioninstall; Flags: nowait postinstall skipifsilent runasoriginaluser
 
 [InstallDelete]
 ; Older builds shipped an optional policy helper; this build does not.
